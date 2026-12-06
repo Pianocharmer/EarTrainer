@@ -181,6 +181,12 @@
 
   .prompt{ font-family:'Fraunces', serif; font-style: italic; color: var(--muted); font-size: 15px; text-align:center; min-height: 20px; }
 
+  .notes-panel{ display:flex; flex-direction:column; align-items:center; gap: 8px; margin: 4px 0 14px; }
+  .notes-title{ font-family:'IBM Plex Mono', monospace; font-size: 11.5px; color: var(--muted-2); }
+  .note-btn{ font-family:'Inter', sans-serif; font-size: 14px; background: var(--bg-2); border: 1px solid var(--panel-line);
+    color: var(--text); padding: 10px 14px; width: 210px; border-radius: var(--radius-btn); cursor: pointer; transition: background 0.12s, border-color 0.12s; }
+  .note-btn:hover{ border-color: var(--muted-2); }
+  .note-btn:active{ background: rgba(232,161,60,0.12); }
   .answers{ display:grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 10px; width: 100%; max-width: 640px; }
   .ans-btn{
     font-family:'Inter', sans-serif; font-size: 14px; font-weight: 500; background: var(--bg-2);
@@ -255,7 +261,8 @@
   footer{ text-align:center; color: var(--muted-2); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; margin-top: 34px; }
   footer p{ margin: 0; }
   .app-version{ margin-top: 14px; font-size: 10px; letter-spacing: 0.4px; opacity: 0.45; user-select: text; }
-  .footer-contact{ display:flex; flex-wrap: wrap; justify-content:center; align-items:center; gap: 10px 16px; margin-top: 18px; }
+  .footer-contact{ display:flex; flex-direction: column; align-items:center; gap: 10px; margin-top: 18px; }
+  .footer-line{ display:flex; flex-wrap: wrap; justify-content:center; align-items:center; gap: 8px 16px; }
   .footer-author{ font-family:'Fraunces', serif; font-size: 15px; color: var(--muted); }
   .contact-btn{
     font-family:'Inter', sans-serif; font-size: 13px; font-weight: 500; color: var(--accent); text-decoration: none;
@@ -309,8 +316,8 @@
   <nav class="modes" id="navModes">
     <button class="active" data-mode="intervals">Інтервали</button>
     <button data-mode="triads">Тризвуки</button>
-    <button data-mode="timbre">Тембри</button>
-    <button data-mode="sound">Звук</button>
+    <button data-mode="timbre">Форма хвилі</button>
+    <button data-mode="sound">Тембри</button>
     <button data-mode="range">Діапазон</button>
     <button class="teacher-only" data-mode="task">Завдання</button>
   </nav>
@@ -332,6 +339,7 @@
           <button class="replay" id="replayBtn" disabled>відтворити ще раз</button>
           <button class="replay" id="resetSeriesBtn" type="button" title="Почати серію з початку">скинути серію</button>
         </div>
+        <div class="notes-panel" id="notesPanel" style="display:none;"></div>
         <div class="prompt" id="prompt">Натисніть кнопку, щоб почути перший приклад</div>
         <div class="answers" id="answers"></div>
         <div class="feedback" id="feedback"></div>
@@ -349,9 +357,14 @@
   <footer>
     <p id="footerText">Якщо звук не відтворюється, переконайтеся, що пристрій не в беззвучному режимі, або оновіть сторінку.</p>
     <div class="footer-contact">
-      <span class="footer-author" id="footerAuthor">Катерина Кухарічева</span>
-      <a class="contact-btn" id="contactBtn" href="#">Зворотний зв’язок</a>
-      <span class="footer-email" id="footerEmail"></span>
+      <div class="footer-line">
+        <span class="footer-author" id="footerAuthor">Катерина Кухарічева</span>
+        <span class="footer-email" id="footerEmail"></span>
+      </div>
+      <div class="footer-line">
+        <a class="contact-btn" id="contactBtn" href="#">Зворотний зв’язок</a>
+        <a class="contact-btn" id="supportBtn" href="https://base.monobank.ua/DWtBNQBs7fDp1N" target="_blank" rel="noopener noreferrer">Підтримати проєкт</a>
+      </div>
     </div>
     <details class="about" id="aboutBlock">
       <summary id="aboutSummary">Про проєкт</summary>
@@ -366,7 +379,7 @@
 (function(){
 
   // Shown, barely visible, at the bottom of the page. Raise it with every release.
-  const APP_VERSION = '2.7';
+  const APP_VERSION = '3.0';
   document.getElementById('appVersion').textContent = 'v' + APP_VERSION;
 
   // ---------- synth audio engine ----------
@@ -762,9 +775,13 @@
 
   const CHORD_STYLES = [
     {code:'block', label:'акорд', en:'chord'},
+    {code:'block-notes', label:'акорд з окремими звуками', en:'chord with separate notes'},
     {code:'arp-up', label:'арпеджіо висхідне', en:'arpeggio ascending'},
     {code:'arp-down', label:'арпеджіо низхідне', en:'arpeggio descending'}
   ];
+
+  // 'block' = plain chord; 'block-notes' = chord followed by the option to hear each note alone
+  function isBlockStyle(code){ return code === 'block' || code === 'block-notes'; }
 
   const TIMBRES = [
     {code:'triangle', wave:'triangle', label:'трикутна', en:'triangle'},
@@ -807,8 +824,8 @@
     brandTag:            { ua:'тренування слуху', en:'ear training' },
     navIntervals:        { ua:'Інтервали', en:'Intervals' },
     navTriads:           { ua:'Тризвуки', en:'Triads' },
-    navTimbre:           { ua:'Тембри', en:'Timbres' },
-    navSound:            { ua:'Звук', en:'Sound' },
+    navTimbre:           { ua:'Форма хвилі', en:'Waveform' },
+    navSound:            { ua:'Тембри', en:'Timbres' },
     navRange:            { ua:'Діапазон', en:'Range' },
     navTask:             { ua:'Завдання', en:'Task' },
     taskInfoText:        { ua:'Тут ви складаєте завдання для учня: обираєте налаштування, копіюєте посилання й надсилаєте його. Учень побачить лише саму вправу, без налаштувань.',
@@ -818,14 +835,14 @@
     taskNamePh:          { ua:'наприклад: Інтервали, тиждень 3', en:'for example: Intervals, week 3' },
     taskSectionTitle:    { ua:'Розділ завдання', en:'Task section' },
     taskContains:        { ua:'У завдання потраплять поточні налаштування:', en:'The task will contain the current settings:' },
-    taskSettingsHint:    { ua:'Налаштування беруться з вкладок «Інтервали», «Тризвуки», «Тембри», «Звук» і «Діапазон». Змініть їх там і поверніться сюди: посилання оновиться.',
-                            en:'The settings come from the Intervals, Triads, Timbres, Sound and Range tabs. Change them there and come back: the link will update.' },
+    taskSettingsHint:    { ua:'Налаштування беруться з вкладок «Інтервали», «Тризвуки», «Форма хвилі», «Тембри» і «Діапазон». Змініть їх там і поверніться сюди: посилання оновиться.',
+                            en:'The settings come from the Intervals, Triads, Waveform, Timbres and Range tabs. Change them there and come back: the link will update.' },
     taskSumLen:          { ua:'Прикладів у серії: ', en:'Examples per series: ' },
     taskSumIntervals:    { ua:'Інтервали: ', en:'Intervals: ' },
     taskSumDirs:         { ua:'Спосіб відтворення: ', en:'Playback: ' },
     taskSumTriads:       { ua:'Тризвуки: ', en:'Triads: ' },
     taskSumInv:          { ua:'Обернення: ', en:'Inversions: ' },
-    taskSumTimbres:      { ua:'Тембри: ', en:'Timbres: ' },
+    taskSumTimbres:      { ua:'Форми хвилі: ', en:'Waveforms: ' },
     taskSumInstr:        { ua:'Інструменти: ', en:'Instruments: ' },
     taskSumWaves:        { ua:'Синтезовані хвилі: ', en:'Synthesized waves: ' },
     taskSumRanges:       { ua:'Діапазони: ', en:'Ranges: ' },
@@ -876,8 +893,8 @@
     contactBodyIntro:    { ua:'Напишіть тут свій відгук або опишіть проблему:', en:'Write your feedback or describe the problem here:' },
     contactDevice:       { ua:'Пристрій і браузер', en:'Device and browser' },
     aboutSummary:        { ua:'Про проєкт', en:'About the project' },
-    aboutIntro:          { ua:'Камертон — тренажер для розвитку музичного слуху: інтервали, тризвуки та тембри.',
-                            en:'Kamerton is an ear training tool: intervals, triads and timbres.' },
+    aboutIntro:          { ua:'Камертон — тренажер для розвитку музичного слуху: інтервали, тризвуки та форми хвилі.',
+                            en:'Kamerton is an ear training tool: intervals, triads and waveforms.' },
     aboutMission:        { ua:'Сайт є допоміжним інструментом до занять, дає можливість необмежено тренувати інтервали та тризвуки для покращення розпізнавання на слух.',
                             en:'The site is a supplementary tool for lessons — it lets you practice intervals and triads without limits, to improve ear recognition.' },
     aboutFree:           { ua:'Користування сайтом є безкоштовним.', en:'Using the site is free.' },
@@ -885,7 +902,7 @@
                             en:'Created by music teacher Kateryna Kukharicheva (music theory, solfège, piano, keyboards).' },
     teacherLink:         { ua:'Режим викладача', en:'Teacher mode' },
     taskHelpHtml:        { ua:'<p><b>Як дати завдання учню</b></p><ol>'
-        + '<li>У вкладках «Інтервали», «Тризвуки», «Тембри», «Звук» і «Діапазон» налаштуйте вправу, потім поверніться сюди.</li>'
+        + '<li>У вкладках «Інтервали», «Тризвуки», «Форма хвилі», «Тембри» і «Діапазон» налаштуйте вправу, потім поверніться сюди.</li>'
         + '<li>Оберіть розділ, впишіть назву завдання й натисніть «Копіювати посилання». Надішліть його учню: він побачить лише вправу.</li>'
         + '<li><b>Щоб отримувати результати</b> (необов’язково): створіть власну Google-форму з п’ятьма полями в такому порядку: «Ім’я та прізвище» (коротка відповідь, обов’язкове), «Завдання» (абзац), «Результат: правильних» (коротка відповідь), «Результат: всього» (коротка відповідь), «Деталі відповідей» (абзац).</li>'
         + '<li>У формі натисніть «⋮» → «Отримати попередньо заповнене посилання», впишіть у поля числа <b>1, 2, 3, 4, 5</b> за порядком, натисніть «Отримати посилання» і вставте його в поле «Google-форма» в цій вкладці. Це робиться один раз; форма запам’ятовується лише в цьому браузері.</li>'
@@ -893,7 +910,7 @@
         + '<p>Google-форму можна не підключати. Тоді в учня не буде кнопки «Надіслати результат»: він побачить результат і зможе скопіювати чи зберегти його та передати вам сам.</p>'
         + '<p>Якщо форму підключено, наприкінці серії учень вводить ім’я й натискає «Надіслати результат»: відкривається ваша форма з готовими відповідями, залишається натиснути «Надіслати». Результат надходить у ту форму, яку ви вставили.</p>',
                             en:'<p><b>How to give a task to a student</b></p><ol>'
-        + '<li>Set up the exercise in the Intervals, Triads, Timbres, Sound and Range tabs, then come back here.</li>'
+        + '<li>Set up the exercise in the Intervals, Triads, Waveform, Timbres and Range tabs, then come back here.</li>'
         + '<li>Pick the section, type a task name and press "Copy link". Send it to the student: they will see only the exercise.</li>'
         + '<li><b>To receive results</b> (optional): create your own Google Form with five fields in this order: "Full name" (short answer, required), "Task" (paragraph), "Result: correct" (short answer), "Result: total" (short answer), "Answer details" (paragraph).</li>'
         + '<li>In the form press "⋮" → "Get pre-filled link", type the numbers <b>1, 2, 3, 4, 5</b> into the fields in order, press "Get link" and paste it into the "Google Form" box in this tab. You do this once; the form is remembered in this browser only.</li>'
@@ -919,13 +936,13 @@
     playbackStyleTitle:  { ua:'Спосіб відтворення', en:'Playback style' },
     triadsTitle:         { ua:'Які тризвуки тренувати', en:'Which triads to train' },
     inversionsTitle:     { ua:'Обернення тризвуків', en:'Chord inversions' },
-    timbresTitle:        { ua:'Які тембри тренувати', en:'Which timbres to train' },
-    timbreHint:          { ua:'Тут "тембр" — це форма хвилі синтезатора, а не звук реального інструмента.',
-                            en:'Here "timbre" means the synthesizer waveform, not a real instrument sound.' },
+    timbresTitle:        { ua:'Які форми хвилі тренувати', en:'Which waveforms to train' },
+    timbreHint:          { ua:'Тут «форма хвилі» — це сигнал синтезатора, а не звук реального інструмента.',
+                            en:'Here "waveform" means the synthesizer signal, not a real instrument sound.' },
     soundSourceTitle:    { ua:'Джерело звуку', en:'Sound source' },
     engineLibrary:       { ua:'Реальні інструменти (бібліотека)', en:'Real instruments (library)' },
     engineSynth:         { ua:'Синтезовані хвилі', en:'Synthesized waves' },
-    waveformsTitle:      { ua:'Тембри (форми хвилі)', en:'Timbres (waveforms)' },
+    waveformsTitle:      { ua:'Форми хвилі', en:'Waveforms' },
     waveformsHint:       { ua:'Цим звуком гратимуть приклади в "Інтервалах" і "Тризвуках".',
                             en:'This sound will be used to play examples in "Intervals" and "Triads".' },
     instrumentsTitle:    { ua:'Інструменти', en:'Instruments' },
@@ -937,17 +954,17 @@
     statusReady:         { ua:'готово', en:'ready' },
     statusLoading:       { ua:'завантажується…', en:'loading…' },
     statusOtherRange:    { ua:'лише в діапазоні E3–G5', en:'only in the E3–G5 range' },
-    errVoiceRange:       { ua:'Обраний інструмент (хор, голос, пед) звучить лише в діапазоні E3–G5. Оберіть цей діапазон у вкладці «Діапазон» або інший інструмент у вкладці «Звук».',
-                            en:'The chosen instrument (choir, voice, pad) sounds only in the E3–G5 range. Tick that range in the Range tab or pick another instrument in the Sound tab.' },
+    errVoiceRange:       { ua:'Обраний інструмент (хор, голос, пед) звучить лише в діапазоні E3–G5. Оберіть цей діапазон у вкладці «Діапазон» або інший інструмент у вкладці «Тембри».',
+                            en:'The chosen instrument (choir, voice, pad) sounds only in the E3–G5 range. Tick that range in the Range tab or pick another instrument in the Timbres tab.' },
     statusNotLoaded:     { ua:'не завантажено', en:'not loaded' },
 
     errPickAny:          { ua:'Оберіть хоча б один варіант у налаштуваннях зліва.', en:'Select at least one option in the settings on the left.' },
     errPickStyle:        { ua:'Оберіть хоча б один спосіб відтворення у налаштуваннях зліва.', en:'Select at least one playback style in the settings on the left.' },
     errPickInversion:    { ua:'Оберіть хоча б одне обернення у налаштуваннях зліва.', en:'Select at least one inversion in the settings on the left.' },
-    errPickTimbre:       { ua:'Оберіть хоча б один тембр звучання у вкладці «Звук».', en:'Select at least one timbre in the "Sound" tab.' },
-    errWaitInstruments:  { ua:'Зачекайте, поки завантажаться обрані інструменти (вкладка «Звук»), і спробуйте ще раз.',
-                            en:'Wait for the selected instruments to finish loading (Sound tab), then try again.' },
-    errPickInstrument:   { ua:'Оберіть хоча б один інструмент у вкладці «Звук».', en:'Select at least one instrument in the "Sound" tab.' },
+    errPickTimbre:       { ua:'Оберіть хоча б одну форму хвилі у вкладці «Тембри».', en:'Select at least one waveform in the "Timbres" tab.' },
+    errWaitInstruments:  { ua:'Зачекайте, поки завантажаться обрані інструменти (вкладка «Тембри»), і спробуйте ще раз.',
+                            en:'Wait for the selected instruments to finish loading (Timbres tab), then try again.' },
+    errPickInstrument:   { ua:'Оберіть хоча б один інструмент у вкладці «Тембри».', en:'Select at least one instrument in the "Timbres" tab.' },
 
     feedbackCorrectPrefix: { ua:'Правильно! Це ', en:"Correct! It's " },
     feedbackWrongPrefix:   { ua:'Не зовсім. Правильна відповідь: ', en:'Not quite. Correct answer: ' },
@@ -969,6 +986,12 @@
     copiedMsg:            { ua:'Скопійовано!', en:'Copied!' },
     summaryHeader:        { ua:'Камертон — підсумок серії', en:'Kamerton — series summary' },
     summarySection:       { ua:'Розділ: ', en:'Section: ' },
+    notesTitle:          { ua:'Послухати кожен звук окремо', en:'Listen to each note separately' },
+    noteTop:             { ua:'верхній звук', en:'top note' },
+    noteMiddle:          { ua:'середній звук', en:'middle note' },
+    noteBottom:          { ua:'нижній звук', en:'bottom note' },
+    supportBtn:          { ua:'Підтримати проєкт', en:'Support the project' },
+    summaryStyle:         { ua:'Спосіб відтворення: ', en:'Playback: ' },
     summaryDate:          { ua:'Дата: ', en:'Date: ' },
     summaryResult:        { ua:'Результат: ', en:'Result: ' }
   };
@@ -1040,6 +1063,8 @@
   const soundHintClose = document.getElementById('soundHintClose');
   const footerAuthorEl = document.getElementById('footerAuthor');
   const contactBtnEl = document.getElementById('contactBtn');
+  const notesPanel = document.getElementById('notesPanel');
+  const supportBtnEl = document.getElementById('supportBtn');
   const footerEmailEl = document.getElementById('footerEmail');
   const aboutSummaryEl = document.getElementById('aboutSummary');
   const aboutBodyEl = document.getElementById('aboutBody');
@@ -1130,6 +1155,7 @@
     soundHintClose.setAttribute('aria-label', T('soundHintClose'));
     footerAuthorEl.textContent = T('authorName');
     contactBtnEl.textContent = T('contactBtn');
+    supportBtnEl.textContent = T('supportBtn');
     contactBtnEl.href = contactHref();
     footerEmailEl.textContent = contactEmail();
     aboutSummaryEl.textContent = T('aboutSummary');
@@ -1581,7 +1607,7 @@
         return null;
       }
       if(selectedOnlyBass()){
-        stylePool = stylePool.filter(s => s.code !== 'block');
+        stylePool = stylePool.filter(s => !isBlockStyle(s.code));
         if(stylePool.length === 0){
           userWaitingForInstrument = false;
           promptEl.textContent = T('errBassSimultaneous');
@@ -1590,7 +1616,7 @@
         }
       }
       const style = pick(stylePool).code;
-      const soundResult = pickSoundForTrainingRound(style === 'block');
+      const soundResult = pickSoundForTrainingRound(isBlockStyle(style));
       if(soundResult.error){
         promptEl.textContent = soundResult.error;
         answersEl.innerHTML = '';
@@ -1607,10 +1633,10 @@
                                    : pickLowestNote(Math.min(...vRaw), Math.max(...vRaw), soundResult.soundPick.range); // inside the chosen range
       let voicing = chordVoicing(item.semis, invItem.code);
       let playMode = 'seq';
-      if(style === 'block'){ playMode = 'together'; }
+      if(isBlockStyle(style)){ playMode = 'together'; }
       else if(style === 'arp-down'){ voicing = voicing.slice().reverse(); }
       const midiNotes = voicing.map(s => rootMidi + s);
-      return { code: chosen.code, midiNotes, soundPick: soundResult.soundPick, playMode, pool };
+      return { code: chosen.code, midiNotes, soundPick: soundResult.soundPick, playMode, pool, singleNotes: style === 'block-notes' };
     }
 
     if(state.mode === 'timbre'){
@@ -1645,6 +1671,38 @@
     });
   }
 
+  // Column of three buttons (highest note on top) shown after a chord with separate notes has played.
+  let notesShown = false;
+  function hideNotesPanel(){ notesShown = false; notesPanel.style.display = 'none'; notesPanel.innerHTML = ''; }
+  function playSingleNote(midi){
+    const c = state.current;
+    if(!c) return;
+    if(c.soundPick.kind === 'synth') playSynthSequence([midiToFreq(midi)], c.soundPick.wave, 'together');
+    else playLibrarySequence([midi], c.soundPick.code, 'together');
+  }
+  function showNotesPanel(){
+    const c = state.current;
+    if(!c || !c.singleNotes) return hideNotesPanel();
+    if(notesShown) return;   // already shown for this example
+    notesShown = true;
+    notesPanel.innerHTML = '';
+    const title = document.createElement('div');
+    title.className = 'notes-title';
+    title.textContent = T('notesTitle');
+    notesPanel.appendChild(title);
+    const sorted = c.midiNotes.slice().sort((a, b) => a - b);
+    const names = [T('noteBottom'), T('noteMiddle'), T('noteTop')];
+    for(let i = sorted.length - 1; i >= 0; i--){
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'note-btn';
+      b.textContent = names[i];
+      b.addEventListener('click', () => playSingleNote(sorted[i]));
+      notesPanel.appendChild(b);
+    }
+    notesPanel.style.display = '';
+  }
+
   function playCurrent(){
     if(!state.current) return;
     const c = state.current;
@@ -1655,6 +1713,7 @@
       playLibrarySequence(c.midiNotes, c.soundPick.code, c.playMode);
     }
     replayBtn.disabled = false;
+    showNotesPanel();
     if(!state.answered){
       answersEl.querySelectorAll('.ans-btn').forEach(b => b.disabled = false);
     }
@@ -1671,6 +1730,7 @@
     nextBtn.classList.remove('show');
     nextBtn.textContent = T('nextBtn');
     replayBtn.disabled = true;
+    hideNotesPanel();
 
     const round = buildRound();
     if(!round){ state.current = null; return; }
@@ -1740,11 +1800,22 @@
     return found ? L(found) : '';
   }
 
+  // How the examples were played (ascending/descending/together, or chord/arpeggio), as ticked in the settings.
+  // The Timbres section has no such choice, so it returns ''.
+  function playbackStyleText(){
+    const src = state.mode === 'intervals' ? [DIRECTIONS, state.enabled.direction]
+              : state.mode === 'triads'    ? [CHORD_STYLES, state.enabled.chordStyle] : null;
+    if(!src) return '';
+    return src[0].filter(x => src[1].has(x.code)).map(L).join(', ');
+  }
+
   function buildSummaryText(){
     const correctCount = state.seriesLog.filter(l=>l.correct).length;
     const lines = [];
     lines.push(T('summaryHeader'));
     lines.push(T('summarySection') + modeLabel());
+    const style = playbackStyleText();
+    if(style) lines.push(T('summaryStyle') + style);
     lines.push(T('summaryDate') + new Date().toLocaleString(state.lang === 'en' ? 'en-US' : 'uk-UA'));
     lines.push(T('summaryResult') + correctCount + ' ' + T('ofWord') + ' ' + state.seriesLog.length + ' ' + T('correctWord'));
     lines.push('');
@@ -1863,6 +1934,7 @@
     state.seriesIndex = 0;
     state.seriesLog = [];
     state.current = null;
+    hideNotesPanel();
     state.answered = false;
     summaryPanel.style.display = 'none';
     stageContent.style.display = '';
@@ -2207,7 +2279,8 @@
       + '&entry.' + f.e[2] + '=' + correct
       + '&entry.' + f.e[3] + '=' + state.seriesLog.length
       + '&entry.' + f.e[4] + '=';
-    const head = T('summaryDate') + new Date().toLocaleString(state.lang === 'en' ? 'en-US' : 'uk-UA') + '\n';
+    const style = playbackStyleText();
+    const head = (style ? T('summaryStyle') + style + '\n' : '') + T('summaryDate') + new Date().toLocaleString(state.lang === 'en' ? 'en-US' : 'uk-UA') + '\n';
     const LIMIT = 7000;                     // keep the address within what browsers/Google accept
     let det = head + detailLines(false).join('\n');
     if((base + enc(det)).length > LIMIT) det = head + detailLines(true).join('\n');
@@ -2244,6 +2317,7 @@
         renderSoundInfo();
         seriesProgress.textContent = '';
         state.current = null;
+        hideNotesPanel();
       } else {
         soundInfo.style.display = 'none';
         resetSeries();
@@ -2272,14 +2346,14 @@
     module.exports = {
       INTERVALS, DIRECTIONS, TRIADS, TRIAD_INVERSIONS, CHORD_STYLES, TIMBRES, INSTRUMENTS,
       DEFAULT_SOUND_ENGINE, DEFAULT_INSTRUMENT_CODE,
-      chordVoicing, midiToFreq, intervalRootRange, pickIntervalRootMidi,
+      playSingleNote, notesPanel, chordVoicing, midiToFreq, intervalRootRange, pickIntervalRootMidi,
       RANGES, DEFAULT_RANGE, offeredRanges, usableInActiveRanges, instrumentUrl, instrumentCache, setRangeSelected, activeRanges, previewNotes, rangeBounds,
       instrumentFor, refreshLoaded, isReady, nextPrefetchKey, slotKey,
       SEQ_GAP_SYNTH, SEQ_DUR_SYNTH, SEQ_GAP_LIB, SEQ_DUR_LIB,
       ensureCtx, state,
       loadedInstruments, ensureSoundEngine, playLibrarySequence, previewSound, playSynthSequence,
       queueLoadInstrument, notifyInstrumentReady, startRound, resetSeries,
-      UI, T, L, applyLanguage, labelFor, modeLabel, buildSummaryText,
+      UI, T, L, applyLanguage, labelFor, modeLabel, buildSummaryText, playbackStyleText,
       handleAnswer, triadAnswerCombos, renderSummaryPanel, entryTimbreLabel,
       onlyAugmentedSelected, selectedOnlyBass, promptEl,
       contactHref, contactEmail, aboutBodyHtml,
